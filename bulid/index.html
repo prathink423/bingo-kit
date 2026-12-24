@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Bingo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif;
+    background: #000;
+    color: #fff;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100vh;
+    padding: 2vh 3vw;
+    gap: 2vh;
+  }
+
+  button:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px #ff9500;
+  }
+  button { transition: transform 0.15s ease; }
+  button:focus { transform: scale(1.03); }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 1.5vh;
+    border-bottom: 1px solid #1a1a1a;
+  }
+  .title {
+    font-size: 1.4vw;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .controls { display: flex; gap: 0.6vw; align-items: center; }
+  .controls button {
+    padding: 0.7vh 1.2vw;
+    font-size: 1.1vw;
+    font-weight: 500;
+    font-family: inherit;
+    background: transparent;
+    border: 1px solid #2a2a2a;
+    border-radius: 0.4vw;
+    cursor: pointer;
+    color: #ccc;
+  }
+  .controls button.primary {
+    background: #fff;
+    color: #000;
+    border-color: #fff;
+    padding: 0.7vh 1.8vw;
+    font-size: 1.2vw;
+    font-weight: 600;
+  }
+  .controls button.primary:hover:not(:disabled) { background: #ff9500; border-color: #ff9500; }
+  .controls button:disabled { opacity: 0.2; cursor: not-allowed; }
+  .counter {
+    font-size: 1vw;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+    padding: 0 0.8vw;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    gap: 2vw;
+    min-height: 0;
+  }
+
+  .left {
+    display: flex;
+    flex-direction: column;
+    gap: 2vh;
+    min-height: 0;
+  }
+
+  .current {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .current .letter {
+    font-size: 3vw;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    color: #666;
+    margin-bottom: 1vh;
+  }
+  .current .number {
+    font-size: 22vw;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+  }
+  .current.empty .letter { color: #333; }
+  .current.empty .number { color: #222; font-size: 14vw; font-weight: 300; letter-spacing: 0; }
+  .current.pop .letter { animation: fadeDown 0.3s ease; }
+  .current.pop .number { animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes fadeDown {
+    0% { transform: translateY(-10px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .recent {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3vh;
+    max-height: 20vh;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .recent::-webkit-scrollbar { display: none; }
+  .recent-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.4vh 0.6vw;
+    font-size: 1.2vw;
+    font-variant-numeric: tabular-nums;
+    color: #888;
+    border-radius: 0.3vw;
+  }
+  .recent-item:first-child {
+    background: #fff;
+    color: #000;
+    font-weight: 600;
+    animation: slideIn 0.25s ease;
+  }
+  .recent-item .idx { font-size: 0.9vw; color: #555; }
+  .recent-item:first-child .idx { color: rgba(0,0,0,0.4); }
+  @keyframes slideIn {
+    0% { transform: translateY(-6px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+
+  .board {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .board-header {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.3vw;
+    margin-bottom: 0.6vh;
+  }
+  .col-head {
+    text-align: center;
+    font-size: 1.3vw;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 0.5vh 0;
+    color: #666;
+    border-bottom: 1px solid #1a1a1a;
+  }
+  .board-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(15, 1fr);
+    gap: 0.3vw;
+    min-height: 0;
+  }
+  .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1vw;
+    font-variant-numeric: tabular-nums;
+    color: #444;
+    border-radius: 0.2vw;
+    font-weight: 500;
+    transition: all 0.25s ease;
+  }
+  .cell.called {
+    background: #fff;
+    color: #000;
+    font-weight: 600;
+  }
+  .cell.current {
+    background: #ff9500;
+    color: #000;
+    font-weight: 700;
+    animation: pulse 0.4s ease;
+  }
+  @keyframes pulse {
+    0% { transform: scale(0.85); }
+    60% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">Bingo</div>
+  <div class="controls">
+    <span class="counter" id="counter">0 / 75</span>
+    <button id="undoBtn" tabindex="0" disabled>Undo</button>
+    <button id="resetBtn" tabindex="0">Reset</button>
+    <button id="drawBtn" class="primary" tabindex="0">Draw</button>
+  </div>
+</header>
+
+<main>
+  <div class="left">
+    <div class="current empty" id="current">
+      <div class="letter" id="currentLetter">—</div>
+      <div class="number" id="currentNumber">—</div>
+    </div>
+    <div class="recent" id="recent"></div>
+  </div>
+
+  <div class="board">
+    <div class="board-header">
+      <div class="col-head">B</div>
+      <div class="col-head">I</div>
+      <div class="col-head">N</div>
+      <div class="col-head">G</div>
+      <div class="col-head">O</div>
+    </div>
+    <div class="board-grid" id="boardGrid"></div>
+  </div>
+</main>
+
+<script>
+const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+const TOTAL = 75;
+let called = [];
+let calledSet = new Set();
+
+const $ = id => document.getElementById(id);
+const currentEl = $('current');
+const currentLetter = $('currentLetter');
+const currentNumber = $('currentNumber');
+const recentEl = $('recent');
+const boardGrid = $('boardGrid');
+const counterEl = $('counter');
+const drawBtn = $('drawBtn');
+const undoBtn = $('undoBtn');
+const resetBtn = $('resetBtn');
+
+function buildBoard() {
+  boardGrid.innerHTML = '';
+  for (let row = 0; row < 15; row++) {
+    for (let col = 0; col < 5; col++) {
+      const num = col * 15 + row + 1;
+      const c = document.createElement('div');
+      c.className = 'cell';
+      c.dataset.num = num;
+      c.textContent = num;
+      boardGrid.appendChild(c);
+    }
+  }
+}
+
+function letterFor(n) { return LETTERS[Math.floor((n - 1) / 15)]; }
+
+function draw() {
+  if (calledSet.size >= TOTAL) return;
+  let n;
+  do { n = Math.floor(Math.random() * TOTAL) + 1; } while (calledSet.has(n));
+  called.push(n);
+  calledSet.add(n);
+  update();
+}
+
+function undo() {
+  if (called.length === 0) return;
+  calledSet.delete(called.pop());
+  update();
+}
+
+function reset() {
+  if (called.length === 0) return;
+  if (!confirm('Reset all calls?')) return;
+  called = [];
+  calledSet.clear();
+  update();
+}
+
+function update() {
+  counterEl.textContent = `${called.length} / ${TOTAL}`;
+
+  if (called.length === 0) {
+    currentEl.classList.add('empty');
+    currentEl.classList.remove('pop');
+    currentLetter.textContent = '—';
+    currentNumber.textContent = '—';
+  } else {
+    const n = called[called.length - 1];
+    currentEl.classList.remove('empty');
+    currentEl.classList.remove('pop');
+    void currentEl.offsetWidth;
+    currentEl.classList.add('pop');
+    currentLetter.textContent = letterFor(n);
+    currentNumber.textContent = n;
+  }
+
+  if (called.length === 0) {
+    recentEl.innerHTML = '';
+  } else {
+    recentEl.innerHTML = '';
+    called.slice(-8).reverse().forEach((n, i) => {
+      const item = document.createElement('div');
+      item.className = 'recent-item';
+      item.innerHTML = `<span>${letterFor(n)}-${n}</span><span class="idx">#${called.length - i}</span>`;
+      recentEl.appendChild(item);
+    });
+  }
+
+  document.querySelectorAll('.cell').forEach(c => {
+    c.classList.remove('called', 'current');
+    if (calledSet.has(parseInt(c.dataset.num))) c.classList.add('called');
+  });
+
+  if (called.length > 0) {
+    const last = called[called.length - 1];
+    const cell = document.querySelector(`.cell[data-num="${last}"]`);
+    if (cell) cell.classList.add('current');
+  }
+
+  undoBtn.disabled = called.length === 0;
+  drawBtn.disabled = called.length >= TOTAL;
+}
+
+document.addEventListener('keydown', e => {
+  const key = e.key;
+  if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+    if (document.activeElement === document.body || document.activeElement === null) {
+      e.preventDefault();
+      draw();
+    }
+  } else if (key === 'ArrowLeft') {
+    if (document.activeElement === document.body) { e.preventDefault(); undo(); }
+  } else if (key === 'ArrowRight') {
+    if (document.activeElement === document.body) { e.preventDefault(); reset(); }
+  } else if (key === 'Backspace' || key === 'BrowserBack') {
+    e.preventDefault();
+    undo();
+  }
+});
+
+drawBtn.addEventListener('click', draw);
+undoBtn.addEventListener('click', undo);
+resetBtn.addEventListener('click', reset);
+
+setTimeout(() => drawBtn.focus(), 100);
+
+buildBoard();
+update();
+</script>
+</body>
+</html>
